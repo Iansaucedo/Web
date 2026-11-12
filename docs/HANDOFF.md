@@ -62,6 +62,9 @@ Para tests: bases de datos `taller_test` y `taller_e2e` (usuario `taller`/`talle
 
 Por prioridad.
 
+- Hace que el taller tenga un horario, de 9:00 a 14:00 y de 16:00 a 20:00. Solo se podrán pedir citas y fichar durante estas horas.
+- Hacer que cada mecánico solo pueda ver sus jornadas y que sea solamente el jefe del taller el que pueda ver todas.
+
 ### Producto
 
 - [x] **Rechazar una oferta de hueco sin cancelar la reserva** (5 nov). `POST /reservas-multiples/:id/rechazar-oferta` (solo empresa): vuelve a `EN_ESPERA`, borra día y franjas ofrecidos y avisa a los jefes con el email nuevo `OFERTA_RECHAZADA`. Botón «Rechazar» en `/reservas`. **Pendiente de verificar:** escrito sin poder ejecutar nada (sin `node_modules` ni red); correr `npm test`, `npm run e2e` y `npm run emails:preview` (regenera `docs/emails/`) y ajustar los contadores de este documento si difieren. En Figma falta añadir el email y el estado.
