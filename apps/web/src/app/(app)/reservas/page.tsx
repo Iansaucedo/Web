@@ -15,8 +15,9 @@ import { Cabecera, Carga, Vacio } from '../../../components/Comunes';
 import { ChipEstado } from '../../../components/ChipEstado';
 import { useSesion } from '../../../components/Sesion';
 import { api } from '../../../lib/api';
-import { useAccion, useDatos } from '../../../lib/hooks';
-import { dia, diaLargo, hora, hoy, sumarDias } from '../../../lib/formato';
+import { useAccion, useDatos, useListado } from '../../../lib/hooks';
+import { Paginacion } from '../../../components/Paginacion';
+import { dia, diaLargo, hora, hoy, sumarDias, cuantos } from '../../../lib/formato';
 import type { DiaDisponible, Lista, ReservaMultiple, Vehiculo } from '../../../lib/tipos';
 import type { Tono } from '../../../theme';
 
@@ -31,8 +32,9 @@ const MENSAJE = { aceptar: 'Citas creadas', 'rechazar-oferta': 'Día rechazado. 
 
 export default function Reservas() {
   const { usuario } = useSesion();
-  const vehiculos = useDatos<Lista<Vehiculo>>('/vehiculos');
-  const reservas = useDatos<Lista<ReservaMultiple>>('/reservas-multiples');
+  // Para elegir: hasta 100 vehículos (una flota mayor tendría que buscar; la API no deja pedir más de una vez).
+  const vehiculos = useDatos<Lista<Vehiculo>>('/vehiculos?porPagina=100');
+  const reservas = useListado<ReservaMultiple>('/reservas-multiples', {}, { porPagina: 10, orden: 'creadaEn', dir: 'desc' });
   const desde = sumarDias(hoy(), 1);
   const dias = useDatos<{ dias: DiaDisponible[] }>(`/disponibilidad?desde=${desde}&hasta=${sumarDias(desde, 20)}`);
   const [sel, setSel] = useState<string[]>([]);
@@ -78,7 +80,7 @@ export default function Reservas() {
           </Box>
           {enviar.error && <Alert severity="error" sx={{ mt: 2 }}>{enviar.error}</Alert>}
           <Button variant="contained" sx={{ mt: 2 }} disabled={sel.length < 2 || !fechas.length || enviar.ocupado} onClick={pedir}>
-            Enviar solicitud ({sel.length} vehículos)
+            Enviar solicitud ({cuantos(sel.length, 'vehículo', 'vehículos')})
           </Button>
         </CardContent>
       </Card>
@@ -93,7 +95,7 @@ export default function Reservas() {
                 <Card key={x.id} data-testid="reserva">
                   <CardContent sx={{ display: 'flex', gap: 2, flexWrap: 'wrap', alignItems: 'center' }}>
                     <Box sx={{ flex: 1, minWidth: 220 }}>
-                      <Typography sx={{ fontWeight: 500 }}>{x.codigo} · {x.vehiculos.length} vehículos</Typography>
+                      <Typography sx={{ fontWeight: 500 }}>{x.codigo} · {cuantos(x.vehiculos.length, 'vehículo', 'vehículos')}</Typography>
                       <Typography variant="body2" color="text.secondary">{x.vehiculos.map((v) => v.matricula).join(', ')}</Typography>
                       <Typography variant="body2" color="text.secondary">
                         {x.fechaOfrecida ? `Día ofrecido: ${diaLargo(x.fechaOfrecida)} · llegadas a las ${x.franjasOfrecidas.map(hora).join(', ')}` : `Prefieres: ${x.fechasPreferidas.map(dia).join(' · ')}`}
@@ -112,6 +114,7 @@ export default function Reservas() {
           )
         }
       </Carga>
+      {Boolean(reservas.datos?.total) && <Paginacion listado={reservas} nombre={['solicitud', 'solicitudes']} ordenes={[{ valor: 'creadaEn', texto: 'Fecha', dir: 'desc' }, { valor: 'estado', texto: 'Estado' }]} />}
     </>
   );
 }

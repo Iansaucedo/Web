@@ -22,9 +22,10 @@ describe('puestos', () => {
     expect(lista.find((x: { id: string }) => x.id === puesto.id).ocupadoPor).toMatchObject({ codigo: 'OR-0001', matricula: '1234ABC' });
   });
 
-  it('el mecánico consulta puestos pero no los crea', async () => {
+  it('el mecánico no ve los puestos ni las asignaciones del equipo, ni crea puestos', async () => {
     const mec = await entrar('mec1@taller.test', 'MECANICO');
-    expect((await mec.get('/api/puestos')).status).toBe(200);
+    expect((await mec.get('/api/puestos')).status).toBe(403);
+    expect((await mec.get(`/api/asignaciones?fecha=${MANANA}`)).status).toBe(403);
     expect((await mec.post('/api/puestos').send({ nombre: 'X' })).status).toBe(403);
   });
 });
@@ -89,6 +90,21 @@ describe('invitaciones y usuarios', () => {
     expect((await jefe.post('/api/invitaciones').send({ email: 'nuevo@taller.test', rol: 'MECANICO' })).status).toBe(409);
   });
 
+  it('una invitación caduca a los 30 días: ya no da el rol y se puede volver a enviar', async () => {
+    reloj.fijar(AHORA);
+    const jefe = await entrar('jefe@taller.test', 'JEFE');
+    await jefe.post('/api/invitaciones').send({ email: 'tarde@taller.test', rol: 'MECANICO' });
+    await jefe.post('/api/invitaciones').send({ email: 'reenvio@taller.test', rol: 'MECANICO' });
+    expect((await jefe.get('/api/invitaciones')).body.datos.map((i: { caducada: boolean }) => i.caducada)).toEqual([false, false]);
+    reloj.fijar(new Date(AHORA.getTime() + 31 * 86_400_000));
+    expect((await jefe.get('/api/invitaciones')).body.datos.map((i: { caducada: boolean }) => i.caducada)).toEqual([true, true]);
+    // Caducada: entra como cliente, sin el rol de la invitación.
+    expect((await anonimo().post('/api/auth/test-login').send({ email: 'tarde@taller.test' })).body.rol).toBe('CLIENTE');
+    // Se puede volver a invitar, y la nueva sí vale.
+    expect((await jefe.post('/api/invitaciones').send({ email: 'reenvio@taller.test', rol: 'MECANICO' })).status).toBe(201);
+    expect((await anonimo().post('/api/auth/test-login').send({ email: 'reenvio@taller.test' })).body.rol).toBe('MECANICO');
+  });
+
   it('QA: invitar a quien ya tiene cuenta no le cambia el rol en silencio', async () => {
     await entrar('ana@cliente.test');
     const dueno = await entrar('dueno@taller.test', 'DUENO');
@@ -114,6 +130,21 @@ describe('invitaciones y usuarios', () => {
     expect((await ana.get('/api/auth/me')).status).toBe(401);
     expect((await dueno.patch(`/api/usuarios/${dueno.usuarioId}`).send({ activo: false })).body.codigo).toBe('NO_A_TI_MISMO');
     expect((await dueno.get('/api/usuarios?rol=CLIENTE')).body.datos).toHaveLength(1);
+  });
+
+  it('QA: dar de baja desde Usuarios cancela sus citas y reservas, cierra su sesión y lo quita de los puestos', async () => {
+    const [mec] = await tallerAbierto(1);
+    const dueno = await entrar('dueno@taller.test', 'DUENO');
+    const ana = await clienteConCoche();
+    const cita = (await reservar(ana, MANANA, '10:00')).body;
+    const puesto = await prisma.puesto.findFirstOrThrow();
+    await dueno.put('/api/asignaciones').send({ fecha: MANANA, puestoId: puesto.id, empleadoId: mec.empleadoId });
+    expect((await dueno.patch(`/api/usuarios/${ana.usuarioId}`).send({ activo: false })).status).toBe(200);
+    expect((await prisma.cita.findUniqueOrThrow({ where: { id: cita.id } })).estado).toBe('CANCELADA');
+    expect((await ana.get('/api/auth/me')).status).toBe(401);
+    // Pasar a jefe al mecánico lo quita de los puestos que tenía asignados.
+    expect((await dueno.patch(`/api/usuarios/${mec.usuarioId}`).send({ rol: 'JEFE' })).status).toBe(200);
+    expect(await prisma.asignacionPuesto.count()).toBe(0);
   });
 
   it('QA: un cliente con vehículos no puede pasar a mecánico', async () => {

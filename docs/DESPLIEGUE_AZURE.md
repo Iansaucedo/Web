@@ -101,11 +101,12 @@ En la Web App de la API (`taller-api`):
 - `PUBLIC_WEB_URL`: `https://taller-web.azurewebsites.net`  
   *(Debe ser la URL pública del frontend Next.js, no de la API, para que la redirección tras el inicio de sesión fije la cookie en el dominio que ve el usuario).*
 
-> [!TIP]
-> **Modo Pruebas (sin Google):** Si necesitas probar el sistema en Azure o localmente sin configurar Google OAuth:
-> - Configura en la API: `NODE_ENV=test`
-> - Configura en la Web: `NEXT_PUBLIC_ACCESO_PRUEBAS=1`
-> Esto activará botones de acceso rápido directo en `/login` para entrar con roles de Cliente, Mecánico, Jefe o Dueño.
+> [!CAUTION]
+> **No actives el modo de pruebas (`NODE_ENV=test`) en el despliegue real.** Permite entrar como cualquier usuario sin
+> Google y borrar la base de datos. Úsalo solo en local o en un entorno de pruebas separado, con su propia base de datos
+> sin datos reales: ahí, configura en la API `NODE_ENV=test` y `PRUEBAS_SECRETO` (24+ caracteres, `openssl rand -base64 32`),
+> y en la Web `NEXT_PUBLIC_ACCESO_PRUEBAS=1`. El formulario de acceso de pruebas pide esa clave; sin ella, las rutas de
+> pruebas responden 404 a cualquier petición que no venga de la propia máquina.
 
 ---
 
@@ -114,12 +115,13 @@ En la Web App de la API (`taller-api`):
 Para desplegar la aplicación completa necesitarás:
 
 1. **Grupo de recursos**: ej. `rg-tallerpro` (en la región más cercana, ej. `West Europe` o `Spain Central`).
-2. **Azure Database for PostgreSQL (Flexible Server)**:
-   - Versión 16.
-   - Crea la base de datos `taller`.
-   - En *Seguridad de red*, permite el acceso a servicios de Azure (*Allow public access from any Azure service within Azure to this server*).
-   - Copia la cadena de conexión:
-     `postgresql://<usuario>:<password>@<servidor>.postgres.database.azure.com:5432/taller?sslmode=require`
+2. **PostgreSQL 16** (fuera de Azure en este despliegue; vale cualquier proveedor gestionado):
+   - Crea la base de datos `taller` y un usuario propio para la aplicación (no el administrador).
+   - Exige TLS y usa `sslmode=require` en la cadena de conexión:
+     `postgresql://<usuario>:<password>@<servidor>:5432/taller?sslmode=require`
+   - Si el proveedor lo permite, limita el acceso por IP a las IP de salida de la Web App de la API
+     (*Propiedades → Direcciones IP de salida*). Las migraciones se lanzan desde GitHub Actions, cuyas IP no son fijas:
+     o se abren solo durante el despliegue, o se ejecutan a mano con `npx prisma migrate deploy`.
 3. **Azure App Service Plan**:
    - Sistema Operativo: **Linux**.
    - Nivel: **B1** (Basic) o superior (los planes gratuitos no permiten websockets ni Always On).
@@ -136,8 +138,8 @@ Ve a cada Web App en Azure Portal > **Configuración / Variables de entorno** (*
 ### En `taller-api` (Backend Express):
 | Nombre | Valor de Ejemplo | Descripción |
 |---|---|---|
-| `DATABASE_URL` | `postgresql://...` | Conexión con PostgreSQL en Azure |
-| `JWT_SECRET` | *(clave aleatoria de 32+ caracteres)* | Secreto para firmar cookies JWT |
+| `DATABASE_URL` | `postgresql://...?sslmode=require` | Conexión con PostgreSQL (fuera de Azure) |
+| `JWT_SECRET` | *(clave aleatoria de 32+ caracteres)* | Secreto para firmar cookies JWT. **Obligatorio** con `NODE_ENV=production`: sin él, o con menos de 32 caracteres, la API no arranca. Genera uno con `openssl rand -base64 48` |
 | `OWNER_EMAIL` | `dueno@taller.es` | Email del dueño para avisos |
 | `GOOGLE_CLIENT_ID` | `...` | OAuth 2.0 de Google (opcional) |
 | `GOOGLE_CLIENT_SECRET` | `...` | OAuth 2.0 de Google (opcional) |
@@ -148,7 +150,21 @@ Ve a cada Web App en Azure Portal > **Configuración / Variables de entorno** (*
 | `SMTP_USER` | `apikey` | Usuario SMTP |
 | `SMTP_PASS` | `...` | Contraseña o API Key SMTP |
 | `SMTP_FROM` | `TallerPro <no-responder@taller.es>` | Remitente de los 31 correos |
+| `NODE_ENV` | `production` | Cookie de sesión `Secure`, Swagger oculto. Con `test` se activa el modo de pruebas |
+| `TRUST_PROXY` | `2` | Proxies delante de Express: `2` con Web y API en App Services distintos (frontal de Azure + Next); `1` con la imagen única o en local. Sin el valor correcto, el límite de peticiones lo comparten todos los usuarios |
+| `API_DOCS` | `true` *(opcional)* | Publica `/api/docs` (Swagger) también en producción |
 | `SCM_DO_BUILD_DURING_DEPLOYMENT` | `false` | La compilación la realiza GitHub Actions |
+
+### Restringir el acceso directo a la API (necesario con `TRUST_PROXY=2`)
+
+La API solo debe recibir tráfico de la web (Next), nunca directamente de internet. Si se puede llamar a `taller-api.azurewebsites.net` desde fuera, cualquiera puede enviar su propia cabecera `X-Forwarded-For` y saltarse el límite de peticiones por IP.
+
+En Azure Portal, abre `taller-api` → **Redes** → **Restricciones de acceso** (*Access restrictions*):
+1. Acceso público: **Habilitado solo desde redes virtuales y direcciones IP seleccionadas**, acción por defecto **Denegar**.
+2. Añade una regla **Permitir** con las *Direcciones IP de salida* de `taller-web` (en `taller-web` → **Propiedades** → *Outbound IP addresses*), o con su red virtual si usas integración con VNet.
+3. Comprueba que `https://taller-api.azurewebsites.net/api/health` desde tu navegador da **403**, y que la web sigue funcionando.
+
+Con la imagen única (`Dockerfile` de la raíz) la API solo escucha dentro del contenedor y esto no hace falta.
 
 ### En `taller-web` (Frontend Next.js):
 | Nombre | Valor de Ejemplo | Descripción |
@@ -186,7 +202,8 @@ En tu repositorio de GitHub, ve a **Settings > Secrets and variables > Actions**
 El repositorio incluye dos flujos en `.github/workflows/`:
 
 1. [`.github/workflows/deploy-azure.yml`](file:///.github/workflows/deploy-azure.yml) *(Principal)*:
-   - Se activa automáticamente al hacer **push a `main`** o manualmente con **Run workflow**.
+   - Se activa cuando el workflow **CI** termina bien en `main` (tipos, lint, tests de la API y E2E), con el commit que la pasó,
+     o manualmente con **Run workflow** (en ese caso ejecuta antes la CI).
    - Instala dependencias con `npm ci`.
    - Genera el cliente de Prisma y compila tanto API como Next.js Standalone.
    - Si `DATABASE_URL` está configurado en secrets, ejecuta las migraciones pendientes en PostgreSQL.

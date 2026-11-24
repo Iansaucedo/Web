@@ -22,6 +22,7 @@ import Tooltip from '@mui/material/Tooltip';
 import Typography from '@mui/material/Typography';
 import Button from '@mui/material/Button';
 import useMediaQuery from '@mui/material/useMediaQuery';
+import { useTheme } from '@mui/material/styles';
 import MenuIcon from '@mui/icons-material/Menu';
 import NotificationsIcon from '@mui/icons-material/NotificationsOutlined';
 import BuildIcon from '@mui/icons-material/Build';
@@ -46,7 +47,7 @@ import { useSesion } from './Sesion';
 import { api } from '../lib/api';
 import { useDatos } from '../lib/hooks';
 import { fechaHora, ROL } from '../lib/formato';
-import type { Lista, Notificacion, Rol } from '../lib/tipos';
+import type { Notificacion, Paginada, Rol } from '../lib/tipos';
 
 type Entrada = { texto: string; ruta: string; icono: typeof HomeIcon };
 type Grupo = { titulo?: string; entradas: Entrada[] };
@@ -151,11 +152,21 @@ const iniciales = (nombre: string) =>
     .join('');
 
 const ANCHO = 280;
+const PAPEL = { width: ANCHO, boxSizing: 'border-box', borderRight: 0, bgcolor: 'background.default' } as const;
 
 function Campana() {
   const [ancla, setAncla] = useState<HTMLElement | null>(null);
-  const { datos, recargar } = useDatos<Lista<Notificacion> & { noLeidas: number }>('/notificaciones');
+  // Los 10 más recientes; el resto, en la pantalla de notificaciones (paginada).
+  const { datos, recargar } = useDatos<Paginada<Notificacion> & { noLeidas: number }>('/notificaciones?porPagina=10');
   const router = useRouter();
+  const ruta = usePathname();
+  // Abrir una página da por vistos sus avisos, se llegue desde la campana, desde el menú o por un enlace.
+  useEffect(() => {
+    void api
+      .post<{ marcados: number }>('/notificaciones/leer-ruta', { ruta })
+      .then((r) => { if (r?.marcados) void recargar(); })
+      .catch(() => undefined);
+  }, [ruta, recargar]);
   // Sin WebSockets (requisito): los avisos se consultan cada minuto mientras la pestaña está visible.
   useEffect(() => {
     const t = setInterval(() => {
@@ -205,6 +216,11 @@ function Campana() {
               </ListItem>
             ))}
           </List>
+          {Boolean(datos && datos.total > datos.datos.length) && (
+            <Box sx={{ p: 1, textAlign: 'center' }}>
+              <Button size="small" onClick={() => { setAncla(null); router.push('/notificaciones'); }}>Ver los {datos!.total} avisos</Button>
+            </Box>
+          )}
         </Box>
       </Popover>
     </>
@@ -233,8 +249,37 @@ function SinAcceso({ rol }: { rol: Rol }) {
 export function Shell({ children }: { children: ReactNode }) {
   const { usuario } = useSesion();
   const ruta = usePathname();
-  const movil = useMediaQuery('(max-width:899px)');
+  // El tamaño lo decide el CSS (breakpoint md = 900 px), no `useMediaQuery`: así el primer pintado ya es el
+  // correcto en móvil (antes salía un instante el menú fijo de escritorio). Esto solo cierra el menú temporal.
+  const escritorio = useMediaQuery(useTheme().breakpoints.up('md'));
   const [abierto, setAbierto] = useState(false);
+  // Escritorio: el menú fijo se puede plegar con la hamburguesa (se recuerda en este navegador).
+  const [plegado, setPlegado] = useState(false);
+  useEffect(() => {
+    try {
+      setPlegado(localStorage.getItem('menuPlegado') === '1');
+    } catch {
+      // Sin almacenamiento: se queda desplegado.
+    }
+  }, []);
+  const alternarPlegado = () =>
+    setPlegado((p) => {
+      try {
+        localStorage.setItem('menuPlegado', p ? '0' : '1');
+      } catch {
+        // Sin almacenamiento: solo vale para esta sesión.
+      }
+      return !p;
+    });
+  const anchoFijo = plegado ? 0 : ANCHO;
+  // Al pasar a escritorio o cambiar de página, el menú temporal se cierra: si no, quedaba «abierto» y
+  // reaparecía al volver a estrechar la ventana.
+  useEffect(() => {
+    if (escritorio) setAbierto(false);
+  }, [escritorio]);
+  useEffect(() => {
+    setAbierto(false);
+  }, [ruta]);
   const [menuUsuario, setMenuUsuario] = useState<HTMLElement | null>(null);
   const grupos = menu(usuario.rol, usuario.cliente?.tipo === 'EMPRESA');
   const todas = grupos.flatMap((g) => g.entradas);
@@ -298,13 +343,16 @@ export function Shell({ children }: { children: ReactNode }) {
       >
         Saltar al contenido
       </Box>
-      <AppBar position="fixed" sx={{ width: { md: `calc(100% - ${ANCHO}px)` }, ml: { md: `${ANCHO}px` }, bgcolor: 'background.paper' }}>
+      <AppBar position="fixed" sx={{ width: { md: `calc(100% - ${anchoFijo}px)` }, ml: { md: `${anchoFijo}px` }, bgcolor: 'background.paper', transition: (t) => t.transitions.create(['width', 'margin'], { duration: t.transitions.duration.shorter }) }}>
         <Toolbar sx={{ gap: 1 }}>
-          {movil && (
-            <IconButton aria-label="Abrir menú" onClick={() => setAbierto(true)} edge="start">
-              <MenuIcon />
-            </IconButton>
-          )}
+          <IconButton
+            aria-label={escritorio ? (plegado ? 'Mostrar menú lateral' : 'Ocultar menú lateral') : 'Abrir menú'}
+            aria-expanded={escritorio ? !plegado : abierto}
+            onClick={() => (escritorio ? alternarPlegado() : setAbierto(true))}
+            edge="start"
+          >
+            <MenuIcon />
+          </IconButton>
           <Typography variant="h6" component="p" noWrap sx={{ flexGrow: 1, color: 'text.primary' }} data-testid="titulo-barra">
             {tituloDe(ruta, activa)}
           </Typography>
@@ -325,15 +373,30 @@ export function Shell({ children }: { children: ReactNode }) {
           </Menu>
         </Toolbar>
       </AppBar>
+      {/* Móvil y ventanas estrechas: menú temporal (solo existe en el DOM mientras está abierto). */}
       <Drawer
-        variant={movil ? 'temporary' : 'permanent'}
-        open={movil ? abierto : true}
+        variant="temporary"
+        open={abierto && !escritorio}
         onClose={() => setAbierto(false)}
-        sx={{ width: ANCHO, flexShrink: 0, '& .MuiDrawer-paper': { width: ANCHO, boxSizing: 'border-box', borderRight: 0, bgcolor: 'background.default' } }}
+        sx={{ display: { md: 'none' }, '& .MuiDrawer-paper': PAPEL }}
       >
         {lateral}
       </Drawer>
-      <Box component="main" id="contenido" tabIndex={-1} sx={{ flexGrow: 1, minWidth: 0, p: { xs: 2, md: 4 }, maxWidth: 1280, '&:focus': { outline: 'none' } }}>
+      {/* Escritorio: menú fijo y plegable. En móvil está oculto con CSS (también para lectores de pantalla). */}
+      <Drawer
+        variant="persistent"
+        open={!plegado}
+        sx={{
+          display: { xs: 'none', md: 'block' },
+          width: anchoFijo,
+          flexShrink: 0,
+          transition: (t) => t.transitions.create('width', { duration: t.transitions.duration.shorter }),
+          '& .MuiDrawer-paper': PAPEL,
+        }}
+      >
+        {lateral}
+      </Drawer>
+      <Box component="main" id="contenido" tabIndex={-1} sx={{ flexGrow: 1, minWidth: 0, p: { xs: 2, md: 4 }, maxWidth: 1280, mx: 'auto', '&:focus': { outline: 'none' } }}>
         <Toolbar />
         {puedeVer(usuario.rol, ruta) ? children : <SinAcceso rol={usuario.rol} />}
       </Box>

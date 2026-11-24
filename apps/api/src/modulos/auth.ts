@@ -4,15 +4,24 @@ import type { Usuario } from '@prisma/client';
 import { prisma } from '../db';
 import { z } from '../openapi/zod';
 import { definir } from '../lib/ruta';
-import { COOKIE_SESION, fijarCookieSesion } from '../middleware/auth';
+import { borrarCookieSesion, cerrarSesiones, fijarCookieSesion } from '../middleware/auth';
+import { almacenEstadoOAuth } from '../servicios/estadoOAuth';
+import type { StateStore } from 'passport-oauth2';
 import { ErrorApp } from '../lib/errores';
 import { UsuarioSchema, aUsuario } from './esquemas';
+import { invitacionVigente } from '../servicios/acceso';
+import { reloj } from '../lib/reloj';
 
 /** Busca o crea el usuario. Si su email tiene invitación, recibe ese rol; si no, CLIENTE. */
 export async function resolverUsuario(emailBruto: string, nombre: string, googleId?: string): Promise<Usuario> {
   const email = emailBruto.trim().toLowerCase();
   const existente = await prisma.usuario.findUnique({ where: { email } });
   if (existente) {
+    // La cuenta es de una identidad de Google, no de un email: si el email ya está ligado a otra cuenta de Google
+    // (un email de empresa reasignado a otra persona, por ejemplo), no se entra en la cuenta anterior ni en su historial.
+    if (googleId && existente.googleId && existente.googleId !== googleId) {
+      throw new ErrorApp(403, 'OTRA_CUENTA_GOOGLE', 'Ese email está ligado a otra cuenta de Google. Habla con el taller');
+    }
     // Autobaja dentro del plazo: puede entrar, pero solo verá la página para recuperar la cuenta o salir.
     if (!existente.activo && existente.bajaSolicitadaEn && !existente.desvinculadoEn) return existente;
     if (!existente.activo) throw new ErrorApp(403, 'CUENTA_DESACTIVADA', 'Tu cuenta está dada de baja. Habla con el taller');
@@ -21,7 +30,7 @@ export async function resolverUsuario(emailBruto: string, nombre: string, google
   }
   return prisma.$transaction(async (tx) => {
     const invitacion = await tx.invitacion.findUnique({ where: { email } });
-    const valida = invitacion && !invitacion.usadaEn ? invitacion : null;
+    const valida = invitacion && invitacionVigente(invitacion, reloj.ahora()) ? invitacion : null;
     const usuario = await tx.usuario.create({ data: { email, nombre: nombre.slice(0, 120), googleId, rol: valida?.rol ?? 'CLIENTE' } });
     if (valida) {
       await tx.invitacion.update({ where: { id: valida.id }, data: { usadaEn: new Date() } });
@@ -41,10 +50,14 @@ if (googleConfigurado) {
         clientSecret: process.env.GOOGLE_CLIENT_SECRET!,
         // Ruta pública a través del proxy de Next, para que la cookie quede en el dominio web.
         callbackURL: `${publicWebUrl}/api/auth/google/callback`,
+        // `state` contra el CSRF en el login (ver servicios/estadoOAuth.ts).
+        // Los tipos piden una función sobrecargada; passport-oauth2 elige la firma por `store.length` (3).
+        store: almacenEstadoOAuth as unknown as StateStore,
       },
       async (_at, _rt, profile, done) => {
         try {
-          const email = profile.emails?.find((e) => e.verified !== false)?.value;
+          // Solo un email que Google marque expresamente como verificado (sin el dato, no se da por bueno).
+          const email = profile.emails?.find((e) => e.verified === true)?.value;
           if (!email) return done(new ErrorApp(400, 'SIN_EMAIL', 'Google no devolvió un email verificado'));
           done(null, await resolverUsuario(email, profile.displayName || email, profile.id));
         } catch (e) {
@@ -67,7 +80,15 @@ definir({
   produce: 'redireccion',
   manejador: async ({ req, res }) => {
     if (!googleConfigurado) throw sinGoogle();
-    passport.authenticate('google', { scope: ['email', 'profile'], session: false, prompt: 'select_account' })(req, res);
+    // passport necesita `next`: sin él, un error (p. ej. `?code=` inventado en esta ruta) lanzaba
+    // «next is not a function» fuera de cualquier try/catch y tiraba el proceso entero.
+    await new Promise<void>((resolve) => {
+      res.once('finish', () => resolve());
+      passport.authenticate('google', { scope: ['email', 'profile'], session: false, prompt: 'select_account' })(req, res, (err?: unknown) => {
+        if (!res.headersSent) res.redirect(`/login?error=${encodeURIComponent(err instanceof ErrorApp ? err.codigo : 'GOOGLE')}`);
+        resolve();
+      });
+    });
   },
 });
 
@@ -89,7 +110,7 @@ definir({
             res.redirect(`/login?error=${encodeURIComponent(codigo)}`);
             return;
           }
-          fijarCookieSesion(res, { sub: u.id, rol: u.rol });
+          fijarCookieSesion(res, u);
           const cliente = u.rol === 'CLIENTE' ? await prisma.cliente.findUnique({ where: { usuarioId: u.id } }) : true;
           res.redirect(cliente ? '/' : '/perfil');
         } catch {
@@ -110,8 +131,11 @@ definir({
   acceso: 'publico',
   permiteEnBaja: true,
   codigo: 204,
-  manejador: async ({ res }) => {
-    res.clearCookie(COOKIE_SESION, { path: '/' });
+  descripcion: 'Borra la cookie y además invalida en el servidor los tokens ya emitidos del usuario (en todos sus dispositivos).',
+  manejador: async ({ usuario, res }) => {
+    // Ruta pública: `usuario` es null si no había sesión válida.
+    if (usuario) await cerrarSesiones(usuario.id);
+    borrarCookieSesion(res);
   },
 });
 
@@ -142,7 +166,7 @@ if (process.env.NODE_ENV === 'test') {
     permiteEnBaja: true,
     manejador: async ({ cuerpo, res }) => {
       const u = await resolverUsuario(cuerpo.email, cuerpo.nombre ?? cuerpo.email.split('@')[0]);
-      fijarCookieSesion(res, { sub: u.id, rol: u.rol });
+      fijarCookieSesion(res, u);
       return aUsuario(await prisma.usuario.findUniqueOrThrow({ where: { id: u.id }, include: { cliente: true, empleado: true } }));
     },
   });

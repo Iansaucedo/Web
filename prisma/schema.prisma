@@ -32,6 +32,8 @@ model Usuario {
   // Autobaja: el usuario puede recuperarla entrando antes de 14 días; después se desliga Google y se libera el email.
   bajaSolicitadaEn DateTime?
   desvinculadoEn   DateTime?
+  // Sube al cerrar sesión: los tokens firmados con una versión anterior dejan de valer
+  versionSesion    Int            @default(0)
   cliente          Cliente?
   empleado         Empleado?
   notificaciones   Notificacion[]
@@ -107,6 +109,8 @@ model Vehiculo {
   citas       Cita[]
   ordenes     Orden[]
   reservas    ReservaMultipleVehiculo[]
+
+  @@index([clienteId])
 }
 
 enum EstadoCita {
@@ -134,6 +138,8 @@ model Cita {
   recordatorioEn      DateTime? // cuándo se envió el recordatorio de 24 h (null: aún no)
 
   @@index([inicio, estado])
+  @@index([vehiculoId])
+  @@index([clienteId])
 }
 
 enum EstadoReservaMultiple {
@@ -235,29 +241,45 @@ enum EstadoOrden {
 }
 
 model Orden {
-  id              String                  @id @default(cuid())
-  numero          Int                     @unique @default(autoincrement()) // se muestra como OR-0001
-  citaId          String                  @unique
-  cita            Cita                    @relation(fields: [citaId], references: [id])
-  vehiculoId      String
-  vehiculo        Vehiculo                @relation(fields: [vehiculoId], references: [id])
-  puestoId        String?
-  puesto          Puesto?                 @relation(fields: [puestoId], references: [id])
-  estado          EstadoOrden             @default(EN_DIAGNOSTICO)
-  diagnostico     String?
-  kmEntrada       Int
-  kmSalida        Int? // los pone el mecánico al completar; el jefe los confirma o corrige al entregar
-  entregaEstimada DateTime?               @db.Timestamptz // la ve el cliente; la fijan mecánico o jefe
-  notasRecepcion  String? // daños visibles, objetos, etc.
-  abiertaEn       DateTime                @default(now())
-  completadaEn    DateTime?
-  solicitudes     SolicitudAutorizacion[]
-  trabajos        RegistroTrabajo[]
-  observaciones   Observacion[]
-  eventos         EventoOrden[]
-  ocupaciones     OcupacionPuesto[]
+  id                 String                  @id @default(cuid())
+  numero             Int                     @unique @default(autoincrement()) // se muestra como OR-0001
+  citaId             String                  @unique
+  cita               Cita                    @relation(fields: [citaId], references: [id])
+  vehiculoId         String
+  vehiculo           Vehiculo                @relation(fields: [vehiculoId], references: [id])
+  puestoId           String?
+  puesto             Puesto?                 @relation(fields: [puestoId], references: [id])
+  estado             EstadoOrden             @default(EN_DIAGNOSTICO)
+  diagnostico        String?
+  kmEntrada          Int
+  kmSalida           Int? // los pone el mecánico al completar; el jefe los confirma o corrige al entregar
+  entregaEstimada    DateTime?               @db.Timestamptz // la ve el cliente; la fijan mecánico o jefe
+  notasRecepcion     String? // daños visibles, objetos, etc.
+  abiertaEn          DateTime                @default(now())
+  completadaEn       DateTime?
+  // Tarifa e IVA con los que se facturó: se fijan al completar para que la factura no cambie si luego cambia la configuración
+  tarifaHoraCentimos Int?
+  ivaPorcentaje      Int?
+  /// Número de factura propio y correlativo por año (F-2026-0001). Se asigna al completar la orden.
+  facturaCodigo      String?                 @unique
+  facturaEmitidaEn   DateTime?
+  /// Copia de la factura al emitirla (cliente, vehículo, líneas e importes): ya no cambia aunque luego se editen
+  /// el perfil del cliente, el vehículo o las piezas del catálogo.
+  facturaDatos       Json?
+  solicitudes        SolicitudAutorizacion[]
+  trabajos           RegistroTrabajo[]
+  observaciones      Observacion[]
+  eventos            EventoOrden[]
+  ocupaciones        OcupacionPuesto[]
 
   @@index([estado])
+  @@index([vehiculoId])
+}
+
+/// Último número de factura emitido en cada año (la numeración vuelve a 1 cada enero).
+model ContadorFactura {
+  anio   Int @id
+  ultimo Int @default(0)
 }
 
 enum EstadoSolicitud {
@@ -355,6 +377,7 @@ enum TipoMovimientoStock {
   CUADRE // el jefe fija el recuento real tras un inventario (con motivo)
   USO // montada en una reparación
   RECEPCION // llega un pedido
+  ANULACION // se deshace una pieza usada por error: vuelve al almacén
 }
 
 // Registro de cada cambio de stock. Solo inserción: la suma de `delta` es el stock actual.
@@ -466,6 +489,7 @@ enum TipoEvento {
   PEDIDO_ACTUALIZADO
   OBSERVACION
   KM_CORREGIDOS
+  PIEZA_ANULADA
 }
 
 // Solo inserción: nunca se edita ni se borra.
@@ -543,6 +567,7 @@ model Notificacion {
   creadaEn  DateTime @default(now())
 
   @@index([usuarioId, leida])
+  @@index([usuarioId, creadaEn])
 }
 
 // Una sola fila (id = 1).

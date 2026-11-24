@@ -1,9 +1,12 @@
 name: Despliegue en Azure (App Service)
 
 on:
-  push:
-    branches:
-      - main
+  # Solo cuando la CI ha pasado en main (tipos, lint, tests de la API y E2E). Así no se despliega código roto.
+  workflow_run:
+    workflows: ['CI (tipos, lint y tests)']
+    types: [completed]
+    branches: [main]
+  # A mano: primero se ejecuta la CI (job `tests`).
   workflow_dispatch:
 
 permissions:
@@ -13,19 +16,28 @@ env:
   NODE_VERSION: '22.x'
 
 jobs:
+  tests:
+    name: CI antes de desplegar (ejecución manual)
+    if: github.event_name == 'workflow_dispatch' && github.repository == 'Iansaucedo/Web'
+    uses: ./.github/workflows/ci.yml
+
   # -------------------------------------------------------------
   # 1. Compilación, Pruebas y Empaquetado
   # -------------------------------------------------------------
   build:
     name: Build & Package
-    if: github.repository == 'Iansaucedo/Web'
+    needs: tests
+    if: always() && github.repository == 'Iansaucedo/Web' && ((github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success') || needs.tests.result == 'success')
     runs-on: ubuntu-latest
     steps:
       - name: Checkout del repositorio
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          # El commit que pasó la CI (no el último de main si llegó otro entretanto).
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
 
       - name: Configurar Node.js ${{ env.NODE_VERSION }}
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: ${{ env.NODE_VERSION }}
           cache: 'npm'
@@ -60,7 +72,7 @@ jobs:
           cd ..
 
       - name: Subir artefacto de la API
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: api-artifact
           path: dist-api
@@ -76,7 +88,7 @@ jobs:
           if [ -d "apps/web/public" ]; then cp -r apps/web/public dist-web/apps/web/; fi
 
       - name: Subir artefacto de la Web
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: web-artifact
           path: dist-web
@@ -86,23 +98,36 @@ jobs:
   # 2. Migración de Base de Datos en Azure PostgreSQL
   # -------------------------------------------------------------
   migrate-database:
-    name: Migrar Base de Datos Azure
+    name: Migrar Base de Datos
     needs: build
     runs-on: ubuntu-latest
-    if: "${{ secrets.DATABASE_URL != '' }}"
+    env:
+      DATABASE_URL: ${{ secrets.DATABASE_URL }}
     steps:
+      # `secrets` no se puede usar en `if`; se comprueba vía env
+      - name: Comprobar DATABASE_URL
+        id: check
+        run: |
+          if [ -n "$DATABASE_URL" ]; then echo "has_db=true" >> "$GITHUB_OUTPUT"; else echo "::notice::DATABASE_URL no configurada; se omiten migraciones"; fi
+
       - name: Checkout del repositorio
-        uses: actions/checkout@v4
+        if: steps.check.outputs.has_db == 'true'
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
 
       - name: Configurar Node.js ${{ env.NODE_VERSION }}
-        uses: actions/setup-node@v4
+        if: steps.check.outputs.has_db == 'true'
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: ${{ env.NODE_VERSION }}
 
       - name: Instalar Prisma CLI
+        if: steps.check.outputs.has_db == 'true'
         run: npm install -g prisma@5.22.0
 
-      - name: Ejecutar migraciones en Azure PostgreSQL
+      - name: Ejecutar migraciones
+        if: steps.check.outputs.has_db == 'true'
         env:
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
         run: prisma migrate deploy
@@ -118,13 +143,13 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Descargar artefacto de la API
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
           name: api-artifact
           path: api-deploy
 
       - name: Desplegar en Azure Web App (API)
-        uses: azure/webapps-deploy@v3
+        uses: azure/webapps-deploy@02a81bead70021f5284939794bcec79c271ab383 # v3
         with:
           app-name: ${{ vars.AZURE_API_APP_NAME || 'taller-api' }}
           publish-profile: ${{ secrets.AZURE_API_PUBLISH_PROFILE }}
@@ -141,13 +166,13 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Descargar artefacto de la Web
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
           name: web-artifact
           path: web-deploy
 
       - name: Desplegar en Azure Web App (Web)
-        uses: azure/webapps-deploy@v3
+        uses: azure/webapps-deploy@02a81bead70021f5284939794bcec79c271ab383 # v3
         with:
           app-name: ${{ vars.AZURE_WEB_APP_NAME || 'taller-web' }}
           publish-profile: ${{ secrets.AZURE_WEB_PUBLISH_PROFILE }}
