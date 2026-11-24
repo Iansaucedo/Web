@@ -113,6 +113,7 @@ function menu(rol: Rol, empresa: boolean): Grupo[] {
         personal,
       ];
     case 'DUENO':
+    case 'CO_DUENO':
       return [
         {
           titulo: 'Negocio',
@@ -152,7 +153,7 @@ const iniciales = (nombre: string) =>
     .join('');
 
 const ANCHO = 280;
-const PAPEL = { width: ANCHO, boxSizing: 'border-box', borderRight: 0, bgcolor: 'background.default' } as const;
+const PAPEL = { width: ANCHO, boxSizing: 'border-box', borderRight: 0, bgcolor: 'background.paper' } as const;
 
 function Campana() {
   const [ancla, setAncla] = useState<HTMLElement | null>(null);
@@ -233,6 +234,7 @@ const ZONAS: Record<Rol, string[]> = {
   MECANICO: ['/mecanico', '/notificaciones'],
   JEFE: ['/jefe', '/mecanico', '/notificaciones'],
   DUENO: ['/dueno', '/jefe', '/mecanico', '/notificaciones'],
+  CO_DUENO: ['/dueno', '/jefe', '/mecanico', '/notificaciones'],
 };
 export const puedeVer = (rol: Rol, ruta: string) => ruta === '/' || ZONAS[rol].some((z) => ruta === z || ruta.startsWith(`${z}/`));
 
@@ -293,7 +295,7 @@ export function Shell({ children }: { children: ReactNode }) {
   const navegacion = (
     <Box component="nav" aria-label="Menú principal" sx={{ p: 1.5, pt: 0 }}>
       {grupos.map((g, i) => (
-        <List key={i} subheader={g.titulo ? <ListSubheader sx={{ bgcolor: 'transparent' }}>{g.titulo}</ListSubheader> : undefined}>
+        <List key={i} subheader={g.titulo ? <ListSubheader disableSticky sx={{ bgcolor: 'transparent' }}>{g.titulo}</ListSubheader> : undefined}>
           {g.entradas.map((e) => (
             <ListItem key={e.ruta} disablePadding>
               <ListItemButton component={Link} href={e.ruta} selected={activa?.ruta === e.ruta} aria-current={activa?.ruta === e.ruta ? 'page' : undefined} onClick={() => setAbierto(false)}>
@@ -311,7 +313,7 @@ export function Shell({ children }: { children: ReactNode }) {
 
   // Como en Figma: la marca arriba del menú lateral y «Cerrar sesión» abajo del todo.
   const lateral = (
-    <Box sx={{ display: 'flex', flexDirection: 'column', height: '100%' }}>
+    <Box sx={{ display: 'flex', flexDirection: 'column', flex: 1, minHeight: 0 }}>
       <Box component={Link} href="/" sx={{ display: 'flex', alignItems: 'center', gap: 1.5, px: 3, py: 2.5, color: 'text.primary', textDecoration: 'none' }}>
         <Box sx={{ width: 40, height: 40, borderRadius: 2, bgcolor: 'primary.main', color: 'primary.contrastText', display: 'grid', placeItems: 'center' }} aria-hidden="true">
           <BuildIcon />
@@ -343,7 +345,8 @@ export function Shell({ children }: { children: ReactNode }) {
       >
         Saltar al contenido
       </Box>
-      <AppBar position="fixed" sx={{ width: { md: `calc(100% - ${anchoFijo}px)` }, ml: { md: `${anchoFijo}px` }, bgcolor: 'background.paper', transition: (t) => t.transitions.create(['width', 'margin'], { duration: t.transitions.duration.shorter }) }}>
+      {/* La barra ocupa todo el ancho y queda por encima del menú fijo: al plegarlo o desplegarlo no se mueve. */}
+      <AppBar position="fixed" sx={{ bgcolor: 'background.paper', zIndex: (t) => t.zIndex.drawer + 1 }}>
         <Toolbar sx={{ gap: 1 }}>
           <IconButton
             aria-label={escritorio ? (plegado ? 'Mostrar menú lateral' : 'Ocultar menú lateral') : 'Abrir menú'}
@@ -394,6 +397,8 @@ export function Shell({ children }: { children: ReactNode }) {
           '& .MuiDrawer-paper': PAPEL,
         }}
       >
+        {/* Hueco de la barra superior, que queda encima del menú. */}
+        <Toolbar />
         {lateral}
       </Drawer>
       <Box component="main" id="contenido" tabIndex={-1} sx={{ flexGrow: 1, minWidth: 0, p: { xs: 2, md: 4 }, maxWidth: 1280, mx: 'auto', '&:focus': { outline: 'none' } }}>
@@ -405,5 +410,5 @@ export function Shell({ children }: { children: ReactNode }) {
 }
 
 export function rutaInicio(rol: Rol) {
-  return { CLIENTE: '/ordenes', MECANICO: '/mecanico', JEFE: '/jefe', DUENO: '/dueno' }[rol];
+  return { CLIENTE: '/ordenes', MECANICO: '/mecanico', JEFE: '/jefe', DUENO: '/dueno', CO_DUENO: '/dueno' }[rol];
 }
