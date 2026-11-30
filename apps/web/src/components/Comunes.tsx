@@ -26,7 +26,7 @@ export function Cabecera({ titulo, subtitulo, acciones }: { titulo: string; subt
           </Typography>
         )}
       </Box>
-      {acciones && <Stack direction="row" spacing={1} sx={{ flexWrap: 'wrap', gap: 1 }}>{acciones}</Stack>}
+      {acciones && <Stack direction="row" spacing={1} sx={{ flexWrap: 'wrap', gap: 1, justifyContent: 'flex-end' }}>{acciones}</Stack>}
     </Stack>
   );
 }

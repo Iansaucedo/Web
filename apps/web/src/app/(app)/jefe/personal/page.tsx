@@ -51,6 +51,7 @@ export default function Personal() {
   const [fecha, setFecha] = useState(hoy());
   const [verBajas, setVerBajas] = useState(false);
   const mecanicos = useDatos<Lista<Mecanico>>(`/mecanicos${verBajas ? '?incluirBajas=true' : ''}`);
+  const mecanicosTabla = useListado<Mecanico>('/mecanicos', { incluirBajas: verBajas ? 'true' : null }, { prefijo: 'm', porPagina: 10, orden: 'nombre', dir: 'asc' });
   const bajaEmpleado = useDialogo<Mecanico>();
   const [motivoBaja, setMotivoBaja] = useState('');
   const [hastaAus, setHastaAus] = useState('');
@@ -69,7 +70,7 @@ export default function Personal() {
   const [rol, setRol] = useState('MECANICO');
   const [nombrePuesto, setNombrePuesto] = useState('');
   const acc = useAccion();
-  const recargarTodo = () => { void mecanicos.recargar(); void asignaciones.recargar(); void ausencias.recargar(); void disp.recargar(); void puestos.recargar(); };
+  const recargarTodo = () => { void mecanicos.recargar(); void mecanicosTabla.recargar(); void asignaciones.recargar(); void ausencias.recargar(); void disp.recargar(); void puestos.recargar(); };
   const ausentesDia = new Set(ausencias.datos?.datos.filter((a) => a.fecha === fecha).map((a) => a.empleadoId));
   const d = disp.datos?.dias[0];
 
@@ -85,37 +86,40 @@ export default function Personal() {
                 <Typography variant="h6">Mecánicos</Typography>
                 <FormControlLabel control={<Switch checked={verBajas} onChange={(e) => setVerBajas(e.target.checked)} />} label="Ver bajas" />
               </Stack>
-              <Carga {...mecanicos}>
+              <Carga {...mecanicosTabla}>
                 {(m) => (
-                  <TableContainer>
-                  {/* Tabla compacta: cabe en móvil sin desplazarse (las acciones se apilan), así los botones siempre se ven. */}
-                  <Table size="small" aria-label="Mecánicos" sx={{ '@media (max-width:599.95px)': { minWidth: 0 }, '& td': { whiteSpace: 'normal' } }}>
-                    <TableBody>
-                      {m.datos.map((x) => (
-                        <TableRow key={x.empleadoId}>
-                          <TableCell>
-                            <Typography sx={{ fontWeight: 500 }}>{x.nombre}</Typography>
-                            <Typography variant="caption" color="text.secondary" sx={{ overflowWrap: 'anywhere' }}>{x.email}</Typography>
-                            {/* En móvil el estado va debajo del nombre, para que quepan los botones. */}
-                            <Box sx={{ display: { sm: 'none' }, mt: 0.5 }}>{estadoMecanico(x)}</Box>
-                          </TableCell>
-                          <TableCell sx={{ display: { xs: 'none', sm: 'table-cell' } }}>{estadoMecanico(x)}</TableCell>
-                          <TableCell align="right">
-                            {x.activo ? (
-                              <Stack direction={{ xs: 'column', sm: 'row' }} spacing={0.5} sx={{ justifyContent: 'flex-end', alignItems: 'flex-end', whiteSpace: 'nowrap' }}>
-                                <Button size="small" onClick={() => { setFAus(hoy()); setHastaAus(''); setTipoAus('VACACIONES'); setNotaAus(''); ausencia.abrir(x); }} aria-label={`Registrar ausencia de ${x.nombre}`}>Ausencia</Button>
-                                <Button size="small" color="error" onClick={() => { setMotivoBaja(''); bajaEmpleado.abrir(x); }} aria-label={`Dar de baja a ${x.nombre}`}>Dar de baja</Button>
-                              </Stack>
-                            ) : (
-                              <Button size="small" onClick={async () => { await acc.ejecutar(() => api.post(`/empleados/${x.empleadoId}/reactivar`), `${x.nombre} reactivado`); recargarTodo(); }} aria-label={`Reactivar a ${x.nombre}`}>Reactivar</Button>
-                            )}
-                          </TableCell>
-                        </TableRow>
-                      ))}
-                      {!m.datos.length && <TableRow><TableCell>No hay mecánicos. Dales de alta con su email de Google.</TableCell></TableRow>}
-                    </TableBody>
-                  </Table>
-                  </TableContainer>
+                  <>
+                    <TableContainer>
+                      {/* Tabla compacta: cabe en móvil sin desplazarse (las acciones se apilan), así los botones siempre se ven. */}
+                      <Table size="small" aria-label="Mecánicos" sx={{ '@media (max-width:599.95px)': { minWidth: 0 }, '& td': { whiteSpace: 'normal' } }}>
+                        <TableBody>
+                          {m.datos.map((x) => (
+                            <TableRow key={x.empleadoId}>
+                              <TableCell>
+                                <Typography sx={{ fontWeight: 500 }}>{x.nombre}</Typography>
+                                <Typography variant="caption" color="text.secondary" sx={{ overflowWrap: 'anywhere' }}>{x.email}</Typography>
+                                {/* En móvil el estado va debajo del nombre, para que quepan los botones. */}
+                                <Box sx={{ display: { sm: 'none' }, mt: 0.5 }}>{estadoMecanico(x)}</Box>
+                              </TableCell>
+                              <TableCell sx={{ display: { xs: 'none', sm: 'table-cell' } }}>{estadoMecanico(x)}</TableCell>
+                              <TableCell align="right">
+                                {x.activo ? (
+                                  <Stack direction={{ xs: 'column', sm: 'row' }} spacing={0.5} sx={{ justifyContent: 'flex-end', alignItems: 'flex-end', whiteSpace: 'nowrap' }}>
+                                    <Button size="small" onClick={() => { setFAus(hoy()); setHastaAus(''); setTipoAus('VACACIONES'); setNotaAus(''); ausencia.abrir(x); }} aria-label={`Registrar ausencia de ${x.nombre}`}>Ausencia</Button>
+                                    <Button size="small" color="error" onClick={() => { setMotivoBaja(''); bajaEmpleado.abrir(x); }} aria-label={`Dar de baja a ${x.nombre}`}>Dar de baja</Button>
+                                  </Stack>
+                                ) : (
+                                  <Button size="small" onClick={async () => { await acc.ejecutar(() => api.post(`/empleados/${x.empleadoId}/reactivar`), `${x.nombre} reactivado`); recargarTodo(); }} aria-label={`Reactivar a ${x.nombre}`}>Reactivar</Button>
+                                )}
+                              </TableCell>
+                            </TableRow>
+                          ))}
+                          {!m.datos.length && <TableRow><TableCell>No hay mecánicos. Dales de alta con su email de Google.</TableCell></TableRow>}
+                        </TableBody>
+                      </Table>
+                    </TableContainer>
+                    <Paginacion listado={mecanicosTabla} nombre={['mecánico', 'mecánicos']} />
+                  </>
                 )}
               </Carga>
               {Boolean(ausencias.datos?.datos.length) && (

@@ -383,6 +383,7 @@ export function Shell({ children }: { children: ReactNode }) {
         onClose={() => setAbierto(false)}
         sx={{ display: { md: 'none' }, '& .MuiDrawer-paper': PAPEL }}
       >
+        <Toolbar />
         {lateral}
       </Drawer>
       {/* Escritorio: menú fijo y plegable. En móvil está oculto con CSS (también para lectores de pantalla). */}
