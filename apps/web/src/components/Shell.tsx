@@ -293,6 +293,10 @@ export function Shell({ children }: { children: ReactNode }) {
   const grupos = menu(usuario.rol, usuario.cliente?.tipo === 'EMPRESA');
   const todas = grupos.flatMap((g) => g.entradas);
   const activa = todas.filter((e) => ruta === e.ruta || ruta.startsWith(`${e.ruta}/`)).sort((a, b) => b.ruta.length - a.ruta.length)[0];
+  const titulo = tituloDe(ruta, activa);
+  useEffect(() => {
+    document.title = titulo === 'TallerPro' ? 'TallerPro' : `${titulo} · TallerPro`;
+  }, [titulo]);
 
   const salir = async () => {
     await api.post('/auth/logout').catch(() => undefined);
@@ -364,7 +368,7 @@ export function Shell({ children }: { children: ReactNode }) {
             <MenuIcon />
           </IconButton>
           <Typography variant="h6" component="p" noWrap sx={{ flexGrow: 1, color: 'text.primary' }} data-testid="titulo-barra">
-            {tituloDe(ruta, activa)}
+            {titulo}
           </Typography>
           <Campana />
           <IconButton onClick={(e) => setMenuUsuario(e.currentTarget)} aria-haspopup="menu" aria-expanded={Boolean(menuUsuario)} aria-label={`${iniciales(nombre)}: menú de ${nombre}`}>

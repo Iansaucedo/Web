@@ -5,13 +5,13 @@ import { createTheme } from '@mui/material/styles';
 
 // Tokens de Figma (colección M3, modo Cyan LT).
 export const m3 = {
-  primary: '#01687D',
+  primary: '#015D70', // ≥ 7:1 sobre #FFFFFF y #F5FAFD (WCAG AAA)
   onPrimary: '#FFFFFF',
   primaryContainer: '#9AE5FD',
   onPrimaryContainer: '#2F4B54',
   secondaryContainer: '#CEE7F0',
   onSecondaryContainer: '#344A52',
-  error: '#B3261E',
+  error: '#A61E17', // ≥ 7:1 sobre #FFFFFF y #F5FAFD (WCAG AAA)
   surface: '#F5FAFD',
   surfaceContainerLowest: '#FFFFFF',
   surfaceContainerLow: '#EFF4F7',
