@@ -42,7 +42,14 @@ export default function Reservas() {
   const enviar = useAccion();
   const accion = useAccion();
 
-  if (usuario.cliente?.tipo !== 'EMPRESA') return <Alert severity="info">La reserva de varios vehículos es para empresas.</Alert>;
+  if (usuario.cliente?.tipo !== 'EMPRESA') {
+    return (
+      <>
+        <Cabecera titulo="Reserva múltiple" />
+        <Alert severity="info">La reserva de varios vehículos es para empresas.</Alert>
+      </>
+    );
+  }
 
   const pedir = async () => {
     const ok = await enviar.ejecutar((clave) => api.post('/reservas-multiples', { vehiculoIds: sel, fechasPreferidas: fechas }, { claveIdempotencia: clave }), 'Solicitud enviada. Te avisaremos cuando haya hueco');
@@ -65,18 +72,29 @@ export default function Reservas() {
           <Typography variant="h6">Nueva solicitud</Typography>
           <Carga {...vehiculos}>
             {(v) => (
-              <FormGroup sx={{ my: 1 }}>
+              <FormGroup aria-label="Vehículos" sx={{ my: 1 }}>
                 {v.datos.map((x) => (
                   <FormControlLabel key={x.id} control={<Checkbox checked={sel.includes(x.id)} onChange={(e) => setSel((s) => (e.target.checked ? [...s, x.id] : s.filter((y) => y !== x.id)))} />} label={`${x.marca} ${x.modelo} · ${x.matricula}`} />
                 ))}
               </FormGroup>
             )}
           </Carga>
-          <Typography variant="body2" color="text.secondary" sx={{ mb: 1 }}>Fechas preferidas (hasta 5)</Typography>
-          <Box sx={{ display: 'flex', gap: 1, flexWrap: 'wrap' }}>
-            {dias.datos?.dias.filter((d) => d.laborable).map((d) => (
-              <Chip key={d.fecha} label={dia(d.fecha)} color={fechas.includes(d.fecha) ? 'primary' : 'default'} variant={fechas.includes(d.fecha) ? 'filled' : 'outlined'} onClick={() => setFechas((f) => (f.includes(d.fecha) ? f.filter((x) => x !== d.fecha) : f.length < 5 ? [...f, d.fecha] : f))} />
-            ))}
+          <Typography variant="body2" color="text.secondary" id="fechas-preferidas-label" sx={{ mb: 1 }}>Fechas preferidas (hasta 5)</Typography>
+          <Box role="group" aria-labelledby="fechas-preferidas-label" sx={{ display: 'flex', gap: 1, flexWrap: 'wrap' }}>
+            {dias.datos?.dias.filter((d) => d.laborable).map((d) => {
+              const selFecha = fechas.includes(d.fecha);
+              return (
+                <Chip
+                  key={d.fecha}
+                  label={dia(d.fecha)}
+                  color={selFecha ? 'primary' : 'default'}
+                  variant={selFecha ? 'filled' : 'outlined'}
+                  aria-pressed={selFecha}
+                  disabled={!selFecha && fechas.length >= 5}
+                  onClick={() => setFechas((f) => (selFecha ? f.filter((x) => x !== d.fecha) : f.length < 5 ? [...f, d.fecha] : f))}
+                />
+              );
+            })}
           </Box>
           {enviar.error && <Alert severity="error" sx={{ mt: 2 }}>{enviar.error}</Alert>}
           <Button variant="contained" sx={{ mt: 2 }} disabled={sel.length < 2 || !fechas.length || enviar.ocupado} onClick={pedir}>

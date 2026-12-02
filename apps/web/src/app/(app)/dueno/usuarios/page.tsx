@@ -1,6 +1,7 @@
 'use client';
 import { useState } from 'react';
 import Alert from '@mui/material/Alert';
+import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
 import Card from '@mui/material/Card';
 import MenuItem from '@mui/material/MenuItem';
@@ -13,6 +14,7 @@ import TableHead from '@mui/material/TableHead';
 import TableRow from '@mui/material/TableRow';
 import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
+import { visuallyHidden } from '@mui/utils';
 import { Cabecera, Carga, Confirmar, useDialogo } from '../../../../components/Comunes';
 import { ChipEstado } from '../../../../components/ChipEstado';
 import { useSesion } from '../../../../components/Sesion';
@@ -63,7 +65,7 @@ export default function Usuarios() {
                     <CeldaOrden listado={lista} campo="email">Email</CeldaOrden>
                     <CeldaOrden listado={lista} campo="rol">Rol</CeldaOrden>
                     <TableCell>Estado</TableCell>
-                    <TableCell />
+                    <TableCell><Box component="span" sx={visuallyHidden}>Acciones</Box></TableCell>
                   </TableRow>
                 </TableHead>
                 <TableBody>
@@ -73,7 +75,7 @@ export default function Usuarios() {
                       <TableCell>{u.email}</TableCell>
                       <TableCell>
                         {u.id === usuario.id || u.rol === 'CLIENTE' || (esCoDueno && (u.rol === 'DUENO' || u.rol === 'CO_DUENO')) ? ROL[u.rol] : (
-                          <TextField select size="small" label="Rol" value={u.rol} onChange={async (e) => { await acc.ejecutar(() => api.patch(`/usuarios/${u.id}`, { rol: e.target.value }), 'Rol cambiado'); void lista.recargar(); }} sx={{ minWidth: 170 }}>
+                          <TextField select size="small" label="Rol" value={u.rol} slotProps={{ select: { SelectDisplayProps: { 'aria-label': `Rol de ${u.nombre}` } } }} onChange={async (e) => { await acc.ejecutar(() => api.patch(`/usuarios/${u.id}`, { rol: e.target.value }), 'Rol cambiado'); void lista.recargar(); }} sx={{ minWidth: 170 }}>
                             <MenuItem value="MECANICO">Mecánico</MenuItem>
                             <MenuItem value="JEFE">Jefe de taller</MenuItem>
                             {!esCoDueno && <MenuItem value="CO_DUENO">Co-dueño</MenuItem>}

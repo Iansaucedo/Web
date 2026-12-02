@@ -33,7 +33,14 @@ export default function Perfil() {
   const [motivo, setMotivo] = useState('');
   const accBaja = useAccion();
 
-  if (usuario.rol !== 'CLIENTE') return <Alert severity="info">Solo los clientes tienen perfil.</Alert>;
+  if (usuario.rol !== 'CLIENTE') {
+    return (
+      <>
+        <Cabecera titulo="Mi perfil" />
+        <Alert severity="info">Solo los clientes tienen perfil.</Alert>
+      </>
+    );
+  }
 
   const guardar = async (e: React.FormEvent) => {
     e.preventDefault();

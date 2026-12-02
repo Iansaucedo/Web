@@ -1,6 +1,6 @@
 'use client';
 // Piezas pequeñas que repiten todas las pantallas: cabecera, carga, error, vacío y confirmación.
-import { useState, type ReactNode } from 'react';
+import { useId, useState, type ReactNode } from 'react';
 import Alert from '@mui/material/Alert';
 import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
@@ -88,9 +88,10 @@ export function Confirmar({
   onConfirmar: () => void;
   deshabilitado?: boolean;
 }) {
+  const tituloId = useId();
   return (
-    <Dialog open={abierto} onClose={ocupado ? undefined : onCerrar} fullWidth maxWidth="sm" aria-labelledby="titulo-dialogo">
-      <DialogTitle id="titulo-dialogo">{titulo}</DialogTitle>
+    <Dialog open={abierto} onClose={ocupado ? undefined : onCerrar} fullWidth maxWidth="sm" aria-labelledby={tituloId}>
+      <DialogTitle id={tituloId}>{titulo}</DialogTitle>
       <DialogContent>
         <Stack spacing={2} sx={{ pt: 1 }}>
           {children}

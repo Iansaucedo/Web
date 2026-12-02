@@ -48,7 +48,7 @@ export default function Configuracion() {
                   <Grid size={{ xs: 12, sm: 4 }}><TextField type="number" label="Horas mínimas para cancelar" {...num('horasMinimasCancelar')} /></Grid>
                   <Grid size={{ xs: 6, sm: 4 }}><TextField type="number" label="Jornada (min/día)" {...num('jornadaMinutosDia')} /></Grid>
                 </Grid>
-                <FormGroup row sx={{ mt: 2 }}>
+                <FormGroup row aria-label="Días laborables" sx={{ mt: 2 }}>
                   {DIAS.map((d, i) => (
                     <FormControlLabel key={d} label={d} control={<Checkbox checked={f.diasLaborables.includes(i + 1)} onChange={(e) => setF({ ...f, diasLaborables: e.target.checked ? [...f.diasLaborables, i + 1].sort() : f.diasLaborables.filter((x) => x !== i + 1) })} />} />
                   ))}

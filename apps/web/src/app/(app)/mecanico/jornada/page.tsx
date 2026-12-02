@@ -1,5 +1,6 @@
 'use client';
 import { useState } from 'react';
+import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
 import Card from '@mui/material/Card';
 import CardContent from '@mui/material/CardContent';
@@ -13,6 +14,7 @@ import TableRow from '@mui/material/TableRow';
 import TableContainer from '@mui/material/TableContainer';
 import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
+import { visuallyHidden } from '@mui/utils';
 import { Cabecera, Carga, Confirmar } from '../../../../components/Comunes';
 import { ChipEstado } from '../../../../components/ChipEstado';
 import { TarjetaFichaje } from '../../../../components/Fichar';
@@ -52,7 +54,7 @@ export default function MiJornada() {
                 <TableContainer>
                   <Table size="small" aria-label="Jornadas de las últimas dos semanas">
                     <TableHead>
-                      <TableRow><TableCell>Día</TableCell><TableCell>Entrada</TableCell><TableCell>Salida</TableCell><TableCell>Pausas</TableCell><TableCell>Trabajado</TableCell><TableCell /></TableRow>
+                      <TableRow><TableCell>Día</TableCell><TableCell>Entrada</TableCell><TableCell>Salida</TableCell><TableCell>Pausas</TableCell><TableCell>Trabajado</TableCell><TableCell><Box component="span" sx={visuallyHidden}>Estado</Box></TableCell></TableRow>
                     </TableHead>
                     <TableBody>
                       {d.datos.map((j) => (

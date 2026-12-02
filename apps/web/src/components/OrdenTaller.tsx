@@ -388,7 +388,7 @@ export function OrdenTaller({ id }: { id: string }) {
           <>
             <Cabecera
               titulo={`${o.vehiculo.marca} ${o.vehiculo.modelo} · ${o.vehiculo.matricula}`}
-              subtitulo={<>{o.codigo} · {o.cliente.nombre} · <MuiLink href={`tel:${o.cliente.telefono}`} underline="hover"><PhoneIcon sx={{ fontSize: 14, verticalAlign: 'middle' }} /> {o.cliente.telefono}</MuiLink> · {o.puesto?.nombre ?? 'sin puesto'} · {o.kmEntrada.toLocaleString('es-ES')} km{o.kmSalida !== null ? ` → ${o.kmSalida.toLocaleString('es-ES')} km` : ''}</>}
+              subtitulo={<>{o.codigo} · {o.cliente.nombre} · <MuiLink href={`tel:${o.cliente.telefono}`} underline="always"><PhoneIcon sx={{ fontSize: 14, verticalAlign: 'middle' }} /> {o.cliente.telefono}</MuiLink> · {o.puesto?.nombre ?? 'sin puesto'} · {o.kmEntrada.toLocaleString('es-ES')} km{o.kmSalida !== null ? ` → ${o.kmSalida.toLocaleString('es-ES')} km` : ''}</>}
               acciones={<ChipEstado {...ESTADO_ORDEN[o.estado]} />}
             />
             {acc.error && <Alert severity="error" sx={{ mb: 2 }} onClose={acc.limpiarError}>{acc.error}</Alert>}

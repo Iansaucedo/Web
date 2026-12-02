@@ -196,7 +196,14 @@ function Campana() {
           </Badge>
         </IconButton>
       </Tooltip>
-      <Popover open={Boolean(ancla)} anchorEl={ancla} onClose={() => setAncla(null)} anchorOrigin={{ vertical: 'bottom', horizontal: 'right' }} transformOrigin={{ vertical: 'top', horizontal: 'right' }}>
+      <Popover
+        open={Boolean(ancla)}
+        anchorEl={ancla}
+        onClose={() => setAncla(null)}
+        anchorOrigin={{ vertical: 'bottom', horizontal: 'right' }}
+        transformOrigin={{ vertical: 'top', horizontal: 'right' }}
+        slotProps={{ paper: { role: 'dialog', 'aria-label': 'Avisos' } }}
+      >
         <Box sx={{ width: { xs: 320, sm: 380 }, maxHeight: 480, overflow: 'auto' }}>
           <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', px: 2, py: 1.5 }}>
             <Typography variant="h6">Avisos</Typography>
@@ -390,11 +397,14 @@ export function Shell({ children }: { children: ReactNode }) {
       <Drawer
         variant="persistent"
         open={!plegado}
+        aria-hidden={plegado || undefined}
+        slotProps={{ paper: { inert: plegado || undefined } }}
         sx={{
           display: { xs: 'none', md: 'block' },
           width: anchoFijo,
           flexShrink: 0,
-          transition: (t) => t.transitions.create('width', { duration: t.transitions.duration.shorter }),
+          visibility: plegado ? 'hidden' : 'visible',
+          transition: (t) => t.transitions.create(['width', 'visibility'], { duration: t.transitions.duration.shorter }),
           '& .MuiDrawer-paper': PAPEL,
         }}
       >

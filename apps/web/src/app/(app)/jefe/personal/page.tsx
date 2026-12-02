@@ -19,6 +19,7 @@ import TableHead from '@mui/material/TableHead';
 import TableRow from '@mui/material/TableRow';
 import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
+import { visuallyHidden } from '@mui/utils';
 import DeleteIcon from '@mui/icons-material/DeleteOutline';
 import { Cabecera, Carga, Confirmar, useDialogo } from '../../../../components/Comunes';
 import { ChipEstado } from '../../../../components/ChipEstado';
@@ -188,7 +189,7 @@ export default function Personal() {
                 {(i) => (
                   <TableContainer>
                   <Table size="small" aria-label="Altas pendientes">
-                    <TableHead><TableRow><TableCell>Email</TableCell><TableCell>Rol</TableCell><TableCell>Estado</TableCell><TableCell /></TableRow></TableHead>
+                    <TableHead><TableRow><TableCell>Email</TableCell><TableCell>Rol</TableCell><TableCell>Estado</TableCell><TableCell><Box component="span" sx={visuallyHidden}>Acciones</Box></TableCell></TableRow></TableHead>
                     <TableBody>
                       {i.datos.map((x) => (
                         <TableRow key={x.id}>

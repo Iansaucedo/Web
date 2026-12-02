@@ -1,6 +1,7 @@
 'use client';
 import { useState } from 'react';
 import Alert from '@mui/material/Alert';
+import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
 import Card from '@mui/material/Card';
 import CardContent from '@mui/material/CardContent';
@@ -14,6 +15,7 @@ import TableHead from '@mui/material/TableHead';
 import TableRow from '@mui/material/TableRow';
 import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
+import { visuallyHidden } from '@mui/utils';
 import DownloadIcon from '@mui/icons-material/Download';
 import { Cabecera, Carga, Confirmar, useDialogo } from '../../../../components/Comunes';
 import { ChipEstado } from '../../../../components/ChipEstado';
@@ -73,7 +75,7 @@ export default function Jornadas() {
           <Card>
             <TableContainer>
               <Table size="small" aria-label="Jornadas del equipo">
-                <TableHead><TableRow><CeldaOrden listado={jornadas} campo="nombre">Empleado</CeldaOrden><CeldaOrden listado={jornadas} campo="fecha" dirInicial="desc">Día</CeldaOrden><TableCell>Fichajes (pulsa para corregir)</TableCell><TableCell>Pausas</TableCell><TableCell>Trabajado</TableCell><TableCell /></TableRow></TableHead>
+                <TableHead><TableRow><CeldaOrden listado={jornadas} campo="nombre">Empleado</CeldaOrden><CeldaOrden listado={jornadas} campo="fecha" dirInicial="desc">Día</CeldaOrden><TableCell>Fichajes (pulsa para corregir)</TableCell><TableCell>Pausas</TableCell><TableCell>Trabajado</TableCell><TableCell><Box component="span" sx={visuallyHidden}>Estado</Box></TableCell></TableRow></TableHead>
                 <TableBody>
                   {d.datos.map((j) => (
                     <TableRow key={`${j.empleadoId}${j.fecha}`}>
@@ -82,7 +84,14 @@ export default function Jornadas() {
                       <TableCell>
                         <Stack direction="row" sx={{ gap: 0.5, flexWrap: 'wrap' }}>
                           {j.fichajes.map((f) => (
-                            <Chip key={f.id} size="small" variant="outlined" label={`${FICHAJE[f.tipo]} ${f.hora}${f.corregido ? ' ✎' : ''}`} onClick={() => { setHoraNueva(f.hora); setMotivo(''); corregir.abrir({ f, j }); }} />
+                            <Chip
+                              key={f.id}
+                              size="small"
+                              variant="outlined"
+                              label={`${FICHAJE[f.tipo]} ${f.hora}${f.corregido ? ' ✎' : ''}`}
+                              aria-label={`Corregir ${FICHAJE[f.tipo]} de ${j.nombre} (${f.hora})${f.corregido ? ', ya corregido' : ''}`}
+                              onClick={() => { setHoraNueva(f.hora); setMotivo(''); corregir.abrir({ f, j }); }}
+                            />
                           ))}
                         </Stack>
                       </TableCell>

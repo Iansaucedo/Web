@@ -19,7 +19,7 @@ export default function Trazabilidad() {
   return (
     <>
       <Cabecera titulo="Trazabilidad" subtitulo="Qué piezas se pusieron y quitaron en cada vehículo, cuándo y quién." />
-      <TextField label="Matrícula, marca o cliente" value={q} onChange={(e) => { setQ(e.target.value); setSel(null); }} sx={{ maxWidth: 420, mb: 2 }} autoFocus />
+      <TextField label="Matrícula, marca o cliente" value={q} onChange={(e) => { setQ(e.target.value); setSel(null); }} sx={{ maxWidth: 420, mb: 2 }} />
       {!sel && res.datos && (
         <Stack spacing={1}>
           {res.datos.datos.map((v) => (

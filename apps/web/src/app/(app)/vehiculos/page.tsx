@@ -6,6 +6,7 @@ import Card from '@mui/material/Card';
 import CardActions from '@mui/material/CardActions';
 import CardContent from '@mui/material/CardContent';
 import Dialog from '@mui/material/Dialog';
+import DialogActions from '@mui/material/DialogActions';
 import DialogContent from '@mui/material/DialogContent';
 import DialogTitle from '@mui/material/DialogTitle';
 import Grid from '@mui/material/Grid2';
@@ -125,9 +126,12 @@ function Vehiculos() {
         <Typography>Dejará de aparecer en tu cuenta y no podrás reservar con él. Si ya pasó por el taller, su historial de reparaciones se conserva y el taller guarda una copia.</Typography>
         <TextField label="Motivo (opcional)" value={motivo} onChange={(e) => setMotivo(e.target.value)} inputProps={{ maxLength: 300 }} />
       </Confirmar>
-      <Dialog open={Boolean(historial)} onClose={() => setHistorial(null)} fullWidth maxWidth="md">
-        <DialogTitle>Historial · {historial?.matricula}</DialogTitle>
+      <Dialog open={Boolean(historial)} onClose={() => setHistorial(null)} fullWidth maxWidth="md" aria-labelledby="titulo-historial-vehiculo">
+        <DialogTitle id="titulo-historial-vehiculo">Historial · {historial?.matricula}</DialogTitle>
         <DialogContent>{historial && <HistorialVehiculo vehiculoId={historial.id} />}</DialogContent>
+        <DialogActions sx={{ px: 3, pb: 2 }}>
+          <Button onClick={() => setHistorial(null)}>Cerrar</Button>
+        </DialogActions>
       </Dialog>
     </>
   );

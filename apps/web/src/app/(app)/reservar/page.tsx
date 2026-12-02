@@ -93,8 +93,8 @@ export default function Reservar() {
                         </Box>
                         {diaSel && (
                           <Box sx={{ mt: 2 }}>
-                            <Typography variant="body2" color="text.secondary" sx={{ mb: 1 }}>Hora de llegada el {diaLargo(diaSel.fecha)}</Typography>
-                            <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(88px, 1fr))', gap: 1 }}>
+                            <Typography id="hora-llegada-label" variant="body2" color="text.secondary" sx={{ mb: 1 }}>Hora de llegada el {diaLargo(diaSel.fecha)}</Typography>
+                            <Box role="group" aria-labelledby="hora-llegada-label" sx={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(88px, 1fr))', gap: 1 }}>
                               {diaSel.franjas.map((f) => (
                                 <Button key={f.inicio} variant={franja?.inicio === f.inicio ? 'contained' : 'outlined'} disabled={!f.libres} onClick={() => setFranja(f)} aria-pressed={franja?.inicio === f.inicio}>
                                   {f.hora}

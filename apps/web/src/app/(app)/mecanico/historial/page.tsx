@@ -1,7 +1,9 @@
 'use client';
 import { useState } from 'react';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import Card from '@mui/material/Card';
+import MuiLink from '@mui/material/Link';
 import Table from '@mui/material/Table';
 import TableBody from '@mui/material/TableBody';
 import TableCell from '@mui/material/TableCell';
@@ -18,6 +20,7 @@ import type { OrdenResumen } from '../../../../lib/tipos';
 
 /** Órdenes en las que el mecánico ha registrado trabajo, para consultar qué se hizo. */
 export default function Historial() {
+  const router = useRouter();
   const [q, setQ] = useState('');
   const ordenes = useListado<OrdenResumen>('/ordenes', { trabajadas: 'true', q: q.trim() }, { orden: 'abiertaEn', dir: 'desc' });
   return (
@@ -40,8 +43,12 @@ export default function Historial() {
                 </TableHead>
                 <TableBody>
                   {d.datos.map((o) => (
-                    <TableRow key={o.id} hover component={Link} href={`/mecanico/ordenes/${o.id}`} sx={{ textDecoration: 'none' }} data-testid="fila-orden">
-                      <TableCell>{o.codigo}</TableCell>
+                    <TableRow key={o.id} hover onClick={() => router.push(`/mecanico/ordenes/${o.id}`)} sx={{ cursor: 'pointer' }} data-testid="fila-orden">
+                      <TableCell>
+                        <MuiLink component={Link} href={`/mecanico/ordenes/${o.id}`} underline="hover" aria-label={`Orden ${o.codigo}, ${o.vehiculo.matricula}`} onClick={(e) => e.stopPropagation()}>
+                          {o.codigo}
+                        </MuiLink>
+                      </TableCell>
                       <TableCell>{o.vehiculo.marca} {o.vehiculo.modelo} · {o.vehiculo.matricula}</TableCell>
                       <TableCell>{o.cliente.nombre}</TableCell>
                       <TableCell>{fechaHora(o.abiertaEn)}</TableCell>

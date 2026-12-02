@@ -1,10 +1,12 @@
 'use client';
 import { useState } from 'react';
+import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
 import Card from '@mui/material/Card';
 import CardContent from '@mui/material/CardContent';
 import Chip from '@mui/material/Chip';
 import Dialog from '@mui/material/Dialog';
+import DialogActions from '@mui/material/DialogActions';
 import DialogContent from '@mui/material/DialogContent';
 import DialogTitle from '@mui/material/DialogTitle';
 import Grid from '@mui/material/Grid2';
@@ -20,6 +22,7 @@ import TableHead from '@mui/material/TableHead';
 import TableRow from '@mui/material/TableRow';
 import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
+import { visuallyHidden } from '@mui/utils';
 import EditIcon from '@mui/icons-material/EditOutlined';
 import { Cabecera, Carga, Confirmar, useDialogo } from '../../../../components/Comunes';
 import { ChipEstado } from '../../../../components/ChipEstado';
@@ -78,14 +81,20 @@ export default function Catalogo() {
                         <CeldaOrden listado={piezas} campo="nombre">Pieza</CeldaOrden>
                         <CeldaOrden listado={piezas} campo="precio" align="right">Precio</CeldaOrden>
                         <CeldaOrden listado={piezas} campo="stock">Stock</CeldaOrden>
-                        <TableCell />
+                        <TableCell><Box component="span" sx={visuallyHidden}>Acciones</Box></TableCell>
                       </TableRow>
                     </TableHead>
                     <TableBody>
                       {d.datos.map((p) => (
-                        <TableRow key={p.id} sx={{ opacity: p.activa ? 1 : 0.6 }}>
+                        <TableRow key={p.id} sx={p.activa ? undefined : { bgcolor: 'action.hover' }}>
                           <TableCell>{p.referencia}</TableCell>
-                          <TableCell>{p.nombre}<Typography variant="caption" display="block" color="text.secondary">{CATEGORIAS[p.categoria] ?? p.categoria}</Typography></TableCell>
+                          <TableCell>
+                            <Stack direction="row" spacing={1} sx={{ alignItems: 'center', flexWrap: 'wrap' }}>
+                              <span>{p.nombre}</span>
+                              {!p.activa && <ChipEstado tono="neutro" texto="Inactiva" />}
+                            </Stack>
+                            <Typography variant="caption" display="block" color="text.secondary">{CATEGORIAS[p.categoria] ?? p.categoria}</Typography>
+                          </TableCell>
                           <TableCell align="right">{euros(p.precioCentimos)}</TableCell>
                           <TableCell>
                             <Stack direction="row" spacing={1} sx={{ alignItems: 'center' }}>
@@ -217,9 +226,12 @@ export default function Catalogo() {
         <Typography>Saldrá del catálogo. Si ya se usó en reparaciones, su historial se conserva. Queda constancia de quién la eliminó.</Typography>
         <TextField label="Motivo (opcional)" value={motivo} onChange={(e) => setMotivo(e.target.value)} />
       </Confirmar>
-      <Dialog open={historial.abierto} onClose={historial.cerrar} fullWidth maxWidth="md">
-        <DialogTitle>Historial de stock · {historial.valor?.nombre}</DialogTitle>
+      <Dialog open={historial.abierto} onClose={historial.cerrar} fullWidth maxWidth="md" aria-labelledby="titulo-historial-pieza">
+        <DialogTitle id="titulo-historial-pieza">Historial de stock · {historial.valor?.nombre}</DialogTitle>
         <DialogContent>{historial.valor && <Movimientos piezaId={historial.valor.id} />}</DialogContent>
+        <DialogActions sx={{ px: 3, pb: 2 }}>
+          <Button onClick={historial.cerrar}>Cerrar</Button>
+        </DialogActions>
       </Dialog>
     </>
   );

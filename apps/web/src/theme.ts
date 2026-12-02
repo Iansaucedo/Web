@@ -83,6 +83,7 @@ export const theme = createTheme({
     MuiTypography: { defaultProps: { variantMapping: { h4: 'h2', h5: 'h2', h6: 'h2', subtitle1: 'p', subtitle2: 'p' } } },
     MuiCssBaseline: {
       styleOverrides: {
+        html: { scrollPaddingTop: '76px' },
         // Foco de teclado siempre visible (WCAG 2.4.7 / 2.4.11), con contraste sobre cualquier fondo.
         ':focus-visible': { outline: `3px solid ${m3.primary}`, outlineOffset: 2 },
         '.MuiButtonBase-root.Mui-focusVisible': { outline: `3px solid ${m3.primary}`, outlineOffset: 2 },
@@ -94,7 +95,7 @@ export const theme = createTheme({
       styleOverrides: {
         root: { borderRadius: 20, paddingInline: 16, minHeight: 40 },
         sizeLarge: { borderRadius: 28, minHeight: 56, fontSize: rem(16) }, // tablet del taller
-        outlined: { borderColor: m3.outlineVariant },
+        outlined: { borderColor: m3.outline },
       },
       variants: [
         // «tonal» de M3 (el botón secundario de las pantallas)
