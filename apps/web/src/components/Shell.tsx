@@ -333,7 +333,7 @@ export function Shell({ children }: { children: ReactNode }) {
       <Box sx={{ flex: 1, overflowY: 'auto' }}>{navegacion}</Box>
       <List sx={{ p: 1.5 }}>
         <ListItem disablePadding>
-          <ListItemButton onClick={salir}>
+          <ListItemButton component="button" type="button" onClick={salir} sx={{ width: '100%', textAlign: 'left' }}>
             <ListItemIcon sx={{ minWidth: 40 }}><LogoutIcon /></ListItemIcon>
             <ListItemText primary="Cerrar sesión" />
           </ListItemButton>

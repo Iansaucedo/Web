@@ -85,9 +85,26 @@ export const theme = createTheme({
       styleOverrides: {
         html: { scrollPaddingTop: '76px' },
         // Foco de teclado siempre visible (WCAG 2.4.7 / 2.4.11), con contraste sobre cualquier fondo.
-        ':focus-visible': { outline: `3px solid ${m3.primary}`, outlineOffset: 2 },
+        ':focus-visible, a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible, [tabindex]:focus-visible': {
+          outline: `3px solid ${m3.primary}`,
+          outlineOffset: 2,
+        },
         '.MuiButtonBase-root.Mui-focusVisible': { outline: `3px solid ${m3.primary}`, outlineOffset: 2 },
         '@media (prefers-reduced-motion: reduce)': { '*, *::before, *::after': { animationDuration: '0.01ms !important', transitionDuration: '0.01ms !important' } },
+      },
+    },
+    MuiButtonBase: {
+      styleOverrides: {
+        root: {
+          '&:focus-visible': { outline: `3px solid ${m3.primary}`, outlineOffset: 2 },
+        },
+      },
+    },
+    MuiLink: {
+      styleOverrides: {
+        root: {
+          '&:focus-visible': { outline: `3px solid ${m3.primary}`, outlineOffset: 2 },
+        },
       },
     },
     MuiButton: {

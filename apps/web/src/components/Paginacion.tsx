@@ -158,7 +158,7 @@ export function CeldaOrden<T>({
   const dir = activa ? (listado.dir ?? dirInicial) : dirInicial;
   return (
     <TableCell sortDirection={activa ? dir : false} {...props}>
-      <TableSortLabel active={activa} direction={dir} onClick={() => listado.ordenar(campo, activa ? (dir === 'asc' ? 'desc' : 'asc') : dirInicial)}>
+      <TableSortLabel component="button" type="button" active={activa} direction={dir} onClick={() => listado.ordenar(campo, activa ? (dir === 'asc' ? 'desc' : 'asc') : dirInicial)}>
         {children}
       </TableSortLabel>
     </TableCell>

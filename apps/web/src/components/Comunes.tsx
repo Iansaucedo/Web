@@ -90,9 +90,9 @@ export function Confirmar({
 }) {
   const tituloId = useId();
   return (
-    <Dialog open={abierto} onClose={ocupado ? undefined : onCerrar} fullWidth maxWidth="sm" aria-labelledby={tituloId}>
+    <Dialog open={abierto} onClose={ocupado ? undefined : onCerrar} disableEscapeKeyDown={ocupado} fullWidth maxWidth="sm" aria-labelledby={tituloId}>
       <DialogTitle id={tituloId}>{titulo}</DialogTitle>
-      <DialogContent>
+      <DialogContent aria-busy={ocupado || undefined}>
         <Stack spacing={2} sx={{ pt: 1 }}>
           {children}
           {error && <Alert severity="error">{error}</Alert>}
