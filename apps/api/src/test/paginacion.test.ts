@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { prisma } from '../db';
-import { GOLF, entrar, reiniciarBd } from './ayudas';
+import { GOLF, entrar, reiniciarBd, tallerAbierto } from './ayudas';
 
 beforeEach(reiniciarBd);
 
@@ -62,6 +62,23 @@ describe('paginación de los listados', () => {
     const r = await dueno.get('/api/usuarios?rol=CLIENTE&activo=true&orden=email&dir=desc');
     expect(r.body).toMatchObject({ total: 2, paginas: 1 });
     expect(r.body.datos.map((u: { email: string }) => u.email)).toEqual(['c@x.es', 'a@x.es']);
+  });
+
+  it('los mecánicos admiten paginación sin cambiar la respuesta de las llamadas existentes', async () => {
+    await tallerAbierto(12);
+    const jefe = await entrar('jefe@taller.test', 'JEFE');
+    const lista = await jefe.get('/api/mecanicos');
+    expect(lista.body).toMatchObject({ datos: expect.any(Array) });
+    expect(lista.body.datos).toHaveLength(12);
+    expect(lista.body.total).toBeUndefined();
+
+    const pagina1 = await jefe.get('/api/mecanicos?pagina=1&porPagina=10&orden=nombre&dir=asc');
+    const pagina2 = await jefe.get('/api/mecanicos?pagina=2&porPagina=10&orden=nombre&dir=asc');
+    expect(pagina1.body).toMatchObject({ total: 12, pagina: 1, porPagina: 10, paginas: 2 });
+    expect(pagina2.body).toMatchObject({ total: 12, pagina: 2, porPagina: 10, paginas: 2 });
+    const ids = [...pagina1.body.datos, ...pagina2.body.datos].map((m: { empleadoId: string }) => m.empleadoId);
+    expect(ids).toHaveLength(12);
+    expect(new Set(ids).size).toBe(12);
   });
 
   it('los avisos se paginan y el número de no leídos es el total, no el de la página', async () => {

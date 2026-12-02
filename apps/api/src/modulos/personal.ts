@@ -120,28 +120,48 @@ definir({
   resumen: 'Mecánicos',
   descripcion: 'Con su ausencia y puestos de hoy.',
   acceso: GESTION,
-  query: z.object({ incluirBajas: z.enum(['true', 'false']).optional() }),
-  respuesta: lista(MecanicoSchema),
+  query: z.object({
+    incluirBajas: z.enum(['true', 'false']).optional(),
+    pagina: z.coerce.number().int().min(1).max(1_000_000).optional(),
+    porPagina: z.enum(['10', '25', '50', '100']).transform(Number).optional(),
+    orden: z.enum(['nombre']).optional(),
+    dir: z.enum(['asc', 'desc']).optional(),
+  }),
+  respuesta: z.union([listaPaginada(MecanicoSchema), lista(MecanicoSchema)]),
   manejador: async ({ query }) => {
     const c = await obtenerConfig(prisma);
     const hoy = fechaDb(diaLocal(reloj.ahora(), c.zonaHoraria));
-    const emps = await prisma.empleado.findMany({
-      where: { usuario: { rol: 'MECANICO', ...(query.incluirBajas === 'true' ? {} : { activo: true }) }, ...(query.incluirBajas === 'true' ? {} : { activo: true }) },
-      include: { usuario: true, ausencias: { where: { fecha: hoy } }, asignaciones: { where: { fecha: hoy }, include: { puesto: true } } },
-      orderBy: { usuario: { nombre: 'asc' } },
-    });
-    return {
-      datos: emps.map((e) => ({
-        empleadoId: e.id,
-        usuarioId: e.usuarioId,
-        nombre: e.usuario.nombre,
-        email: e.usuario.email,
-        rol: e.usuario.rol,
-        activo: e.usuario.activo && e.activo,
-        ausenteHoy: e.ausencias.length > 0,
-        puestosHoy: e.asignaciones.map((a) => a.puesto.nombre),
-      })),
+    const where: Prisma.EmpleadoWhereInput = {
+      usuario: { rol: 'MECANICO', ...(query.incluirBajas === 'true' ? {} : { activo: true }) },
+      ...(query.incluirBajas === 'true' ? {} : { activo: true }),
     };
+    const paginado = query.pagina !== undefined || query.porPagina !== undefined;
+    const opciones = { ...query, pagina: query.pagina ?? 1, porPagina: query.porPagina ?? 25 };
+    const orderBy: Prisma.EmpleadoOrderByWithRelationInput[] = ordenar(
+      opciones,
+      { nombre: (dir) => ({ usuario: { nombre: dir } }) },
+      { orden: 'nombre', dir: 'asc' },
+    );
+    const [total, emps] = await Promise.all([
+      paginado ? prisma.empleado.count({ where }) : Promise.resolve(0),
+      prisma.empleado.findMany({
+        where,
+        include: { usuario: true, ausencias: { where: { fecha: hoy } }, asignaciones: { where: { fecha: hoy }, include: { puesto: true } } },
+        orderBy,
+        ...(paginado ? saltoYTope(opciones) : {}),
+      }),
+    ]);
+    const datos = emps.map((e) => ({
+      empleadoId: e.id,
+      usuarioId: e.usuarioId,
+      nombre: e.usuario.nombre,
+      email: e.usuario.email,
+      rol: e.usuario.rol,
+      activo: e.usuario.activo && e.activo,
+      ausenteHoy: e.ausencias.length > 0,
+      puestosHoy: e.asignaciones.map((a) => a.puesto.nombre),
+    }));
+    return paginado ? pagina(datos, total, opciones) : { datos };
   },
 });
 
