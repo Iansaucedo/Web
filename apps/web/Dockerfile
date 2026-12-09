@@ -12,7 +12,9 @@ RUN npm ci --workspace=web --include-workspace-root=false --no-audit --no-fund
 FROM node:22-alpine AS build
 WORKDIR /app
 ARG API_INTERNAL_URL=http://host.docker.internal:4000
+ARG NEXT_PUBLIC_ACCESO_PRUEBAS=0
 ENV API_INTERNAL_URL=$API_INTERNAL_URL \
+    NEXT_PUBLIC_ACCESO_PRUEBAS=$NEXT_PUBLIC_ACCESO_PRUEBAS \
     NEXT_TELEMETRY_DISABLED=1
 COPY package.json package-lock.json ./
 COPY apps/web ./apps/web

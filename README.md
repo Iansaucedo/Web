@@ -37,6 +37,28 @@ npm run dev:api                   # API en :4000
 npm run dev:web                   # web en :3000
 ```
 
+### Entorno Docker para grabación manual
+
+Este entorno aislado incluye PostgreSQL, API y web en modo de pruebas; no necesita Google ni SMTP. Desde la raíz:
+
+```bash
+npm run demo:up       # construye y levanta el entorno
+npm run demo:seed     # reinicia solo taller_local_test y prepara las cuentas de demo
+```
+
+Abrir `http://localhost:3100/login`. En modo test no hay contraseñas individuales: para cada cuenta, introducir el email de la tabla y la clave común `tallerpro-local-test-access-only` en **Clave de pruebas** (o el valor definido en `PRUEBAS_SECRETO`). Si los puertos están ocupados, por ejemplo, arrancar con `LOCAL_WEB_PORT=3200 LOCAL_API_PORT=4200 npm run demo:up`.
+
+| Rol | Usuario (email) | Contraseña |
+| --- | --- | --- |
+| Cliente | `cliente.demo@taller.test` | No tiene; usar la clave común de pruebas |
+| Mecánico | `mecanico@taller.test` | No tiene; usar la clave común de pruebas |
+| Segundo mecánico | `mecanico2@taller.test` | No tiene; usar la clave común de pruebas |
+| Jefe de taller | `jefe@taller.test` | No tiene; usar la clave común de pruebas |
+| Dueño | `dueno@taller.test` | No tiene; usar la clave común de pruebas |
+| Co-dueño | `codueno@taller.test` | No tiene; usar la clave común de pruebas |
+
+El sembrado deja el perfil del cliente vacío para poder grabar el alta, y prepara puestos, mecánicos, inventario y los demás roles. Después se puede recorrer el mismo caso manualmente desde la cita hasta la entrega. `npm run demo:seed` vuelve a borrar y preparar únicamente la base aislada de este Compose; no apunta a `taller` ni a las bases de E2E. `npm run demo:down` detiene los servicios sin borrar los datos; para eliminarlos también, ejecutar `docker compose -f docker-compose.local-test.yml down -v`.
+
 ### Web en Docker
 
 En vez de `npm run dev:web`, la web puede ir en un contenedor (la API y la base de datos siguen como arriba):
